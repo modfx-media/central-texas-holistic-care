@@ -12,7 +12,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   BookOpen,
-  Calendar,
   ChevronRight,
   CheckCircle2,
   Clock,
@@ -28,7 +27,6 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
-  formatPublishedDate,
   normalizeBulletBlocks,
   type BlogBlock,
   type BlogPost,
@@ -142,10 +140,6 @@ function ArticleHero({ post }: { post: BlogPost }) {
               <Clock className="size-3.5 text-[#C4A862]" />
               {post.readMinutes} min read
             </span>
-            <span className="inline-flex items-center gap-1.5 text-[12px] text-white/70">
-              <Calendar className="size-3.5 text-[#C4A862]" />
-              {formatPublishedDate(post.publishedAt)}
-            </span>
           </div>
 
           <h1
@@ -204,7 +198,7 @@ function FeaturedImage({ post }: { post: BlogPost }) {
             {post.category}
           </span>
           <span className="text-[11.5px] text-stone-500">
-            {formatPublishedDate(post.publishedAt)} · {post.readMinutes} min read
+            {post.readMinutes} min read
           </span>
         </figcaption>
       </figure>
@@ -558,11 +552,6 @@ function RelatedPosts({ posts }: { posts: BlogPost[] }) {
               </div>
               <div className="flex flex-1 flex-col gap-3 p-6">
                 <div className="flex items-center gap-3 text-[11.5px] text-stone-500">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Calendar className="size-3.5 text-[#8a6f30]" />
-                    {formatPublishedDate(p.publishedAt)}
-                  </span>
-                  <span aria-hidden className="h-3 w-px bg-stone-300" />
                   <span className="inline-flex items-center gap-1.5">
                     <Clock className="size-3.5 text-[#8a6f30]" />
                     {p.readMinutes} min

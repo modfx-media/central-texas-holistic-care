@@ -1,13 +1,13 @@
 "use client";
 
 import { motion, type Variants } from "framer-motion";
-import { ArrowRight, ArrowUpRight, Calendar, Clock, Search } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Clock, Search } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import PageHero from "@/components/layout/PageHero";
-import { formatPublishedDate, type BlogPost } from "@/lib/blog-data";
+import type { BlogPost } from "@/lib/blog-data";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -78,10 +78,6 @@ function FeaturedPost({ post }: { post: BlogPost }) {
 
             <div className="flex flex-wrap items-center gap-4 text-[12px] text-stone-500">
               <span className="inline-flex items-center gap-1.5">
-                <Calendar className="size-3.5 text-[#8a6f30]" />
-                {formatPublishedDate(post.publishedAt)}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
                 <Clock className="size-3.5 text-[#8a6f30]" />
                 {post.readMinutes} min read
               </span>
@@ -133,11 +129,6 @@ function PostCard({ post }: { post: BlogPost }) {
 
       <div className="flex flex-1 flex-col gap-4 p-6">
         <div className="flex items-center gap-3 text-[11.5px] text-stone-500">
-          <span className="inline-flex items-center gap-1.5">
-            <Calendar className="size-3.5 text-[#8a6f30]" />
-            {formatPublishedDate(post.publishedAt)}
-          </span>
-          <span aria-hidden className="h-3 w-px bg-stone-300" />
           <span className="inline-flex items-center gap-1.5">
             <Clock className="size-3.5 text-[#8a6f30]" />
             {post.readMinutes} min

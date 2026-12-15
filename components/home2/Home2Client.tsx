@@ -25,7 +25,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { GoogleRatingBadge } from "@/components/home/Testimonials";
 import HomeInsuranceMarquee from "@/components/home/HomeInsuranceMarquee";
 import { useBookingPopup } from "@/components/booking/BookingPopupProvider";
-import { formatPublishedDate, getAllPosts, type BlogPost } from "@/lib/blog-data";
+import { getAllPosts, type BlogPost } from "@/lib/blog-data";
 
 /* -------------------------------------------------------------------------- */
 /*                                Site data                                   */
@@ -972,7 +972,6 @@ function BlogSection({ posts }: { posts: BlogPost[] }) {
       category: post.category,
       title: post.title,
       excerpt: post.excerpt,
-      date: formatPublishedDate(post.publishedAt),
       read: `${post.readMinutes} min read`,
       href: `/blog/${post.slug}/`,
       image: post.coverImage,
@@ -1038,8 +1037,6 @@ function BlogSection({ posts }: { posts: BlogPost[] }) {
               </Link>
               <div className="flex flex-1 flex-col p-6">
                 <div className="flex items-center gap-3 text-[11px] text-stone-500">
-                  <span>{post.date}</span>
-                  <span aria-hidden className="size-1 rounded-full bg-stone-300" />
                   <span className="inline-flex items-center gap-1">
                     <Clock className="size-3" />
                     {post.read}
