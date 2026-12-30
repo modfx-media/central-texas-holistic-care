@@ -5,6 +5,8 @@ import Script from "next/script";
 
 import IVSubpageClient from "@/components/iv/IVSubpageClient";
 
+export const revalidate = 3600;
+
 const SITE_URL = "https://centraltexasholisticcarepllc.com";
 const CANONICAL = `${SITE_URL}/iv-nutrition/cold-and-flu/`;
 

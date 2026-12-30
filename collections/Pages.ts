@@ -4,6 +4,7 @@ import { pageBlocks } from "../fields/blocks";
 import { emptyToNull } from "../fields/emptyToNull";
 import { previewFromPath } from "../fields/preview";
 import { seoFields } from "../fields/seo";
+import { cmsCollectionHooks, pagePathFor } from "../lib/cms/content-hooks";
 import { authenticated, authenticatedOrPublished } from "./access";
 
 export const Pages: CollectionConfig = {
@@ -30,6 +31,7 @@ export const Pages: CollectionConfig = {
       ),
     useAsTitle: "title",
   },
+  hooks: cmsCollectionHooks("pages", pagePathFor),
   defaultPopulate: {
     title: true,
     slug: true,

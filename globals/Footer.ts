@@ -1,6 +1,7 @@
 import type { GlobalConfig } from "payload";
 
 import { authenticated } from "../collections/access";
+import { cmsGlobalHooks } from "../lib/cms/content-hooks";
 
 const linkFields = [
   { name: "label", type: "text" as const },
@@ -10,6 +11,7 @@ const linkFields = [
 
 export const Footer: GlobalConfig = {
   slug: "footer",
+  hooks: cmsGlobalHooks(),
   access: {
     read: () => true,
     update: authenticated,

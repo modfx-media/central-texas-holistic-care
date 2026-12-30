@@ -13,7 +13,11 @@ import {
   normalizeBlogTitle,
   type BlogPostOrigin,
 } from "@/lib/blog-publish";
-import { queryCmsBlogPostBySlug, queryPublishedCmsBlogPosts } from "@/lib/cms/posts";
+import {
+  queryCmsBlogPostBySlug,
+  queryCmsDraftBlogPostBySlug,
+  queryPublishedCmsBlogPosts,
+} from "@/lib/cms/posts";
 
 import { getPublishedBlogPosts } from "./posts";
 import type { BlogPostData } from "./types";
@@ -144,13 +148,22 @@ export async function getPublishedUiPosts(): Promise<BlogPost[]> {
   return dedupeBlogPosts(posts, originOf).sort(byNewest);
 }
 
-export async function getPublishedUiPost(slug: string): Promise<BlogPost | undefined> {
+async function livePostBySlug(slug: string): Promise<BlogPost | undefined> {
   const { posts, originOf } = await collectLiveBlogPosts();
   const direct = posts.find((post) => post.slug === slug);
   if (direct) {
     return dedupeBlogPosts(posts, originOf).find((post) => post.slug === slug) ?? direct;
   }
-  return (await queryCmsBlogPostBySlug(slug)) ?? undefined;
+  return undefined;
+}
+
+export async function getPublishedUiPost(slug: string): Promise<BlogPost | undefined> {
+  return (await livePostBySlug(slug)) ?? (await queryCmsBlogPostBySlug(slug)) ?? undefined;
+}
+
+/** Published post, or a CMS draft. Only the draft preview route calls this. */
+export async function getUiPostForPreview(slug: string): Promise<BlogPost | undefined> {
+  return (await livePostBySlug(slug)) ?? (await queryCmsDraftBlogPostBySlug(slug)) ?? undefined;
 }
 
 export async function getPublishedRelatedPosts(slug: string, count = 2): Promise<BlogPost[]> {

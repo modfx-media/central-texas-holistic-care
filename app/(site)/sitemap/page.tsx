@@ -22,7 +22,7 @@ import {
 import { getLiveCities, getLiveServices } from "@/lib/locations";
 
 
-export const revalidate = 300;
+export const revalidate = 3600;
 const SITE_URL = "https://centraltexasholisticcarepllc.com";
 const CANONICAL = `${SITE_URL}/sitemap/`;
 const BOOKING_URL =

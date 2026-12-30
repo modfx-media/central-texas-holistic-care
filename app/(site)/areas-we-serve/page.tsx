@@ -22,6 +22,8 @@ import {
   type Service,
 } from "@/lib/locations";
 
+export const revalidate = 3600;
+
 const SITE_URL = "https://centraltexasholisticcarepllc.com";
 const CANONICAL = `${SITE_URL}/areas-we-serve/`;
 const BOOKING_URL =

@@ -6,6 +6,8 @@ import Script from "next/script";
 import PageHero from "@/components/layout/PageHero";
 import PaymentPlansContent from "@/components/payment-plans/PaymentPlansContent";
 
+export const revalidate = 3600;
+
 const SITE_URL = "https://centraltexasholisticcarepllc.com";
 const CANONICAL = `${SITE_URL}/payment-plans/`;
 

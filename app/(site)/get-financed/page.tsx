@@ -6,6 +6,8 @@ import PageHero from "@/components/layout/PageHero";
 import GetFinancedContent from "@/components/get-financed/GetFinancedContent";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
+export const revalidate = 3600;
+
 const CANONICAL = `${SITE_URL}/get-financed/`;
 
 const PAGE_TITLE = `Get Financed | ${SITE_NAME}`;

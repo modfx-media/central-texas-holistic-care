@@ -4,6 +4,8 @@ import { cmsMetadata } from "@/lib/cms/metadata";
 import HormoneTherapyClient from "@/components/hormone/HormoneTherapyClient";
 import { HORMONE_DESCRIPTION, HORMONE_TITLE } from "@/lib/seo-meta";
 
+export const revalidate = 3600;
+
 const SITE_URL = "https://centraltexasholisticcarepllc.com";
 const CANONICAL = `${SITE_URL}/hormone-therapy/`;
 

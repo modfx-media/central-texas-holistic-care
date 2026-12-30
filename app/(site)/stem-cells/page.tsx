@@ -28,6 +28,8 @@ import {
 import FaqAccordion, { type FaqItem } from "@/components/sections/FaqAccordion";
 import { STEM_DESCRIPTION, STEM_TITLE } from "@/lib/seo-meta";
 
+export const revalidate = 3600;
+
 const SITE_URL = "https://centraltexasholisticcarepllc.com";
 const CANONICAL = `${SITE_URL}/stem-cells/`;
 const BOOKING_URL =

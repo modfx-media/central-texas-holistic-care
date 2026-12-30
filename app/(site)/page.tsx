@@ -9,6 +9,8 @@ import { getDisplayedGoogleReviews } from "@/lib/google-reviews";
 import { getPublishedUiPosts } from "@/lib/ranked/ui";
 import { HOME_DESCRIPTION, HOME_TITLE } from "@/lib/seo-meta";
 
+export const revalidate = 3600;
+
 const SITE_URL = "https://centraltexasholisticcarepllc.com";
 const PAGE_TITLE = HOME_TITLE;
 const PAGE_DESCRIPTION = HOME_DESCRIPTION;

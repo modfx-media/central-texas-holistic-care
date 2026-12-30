@@ -11,7 +11,7 @@ import { getPublishedUiPosts } from "@/lib/ranked/ui";
 import { SITE_URL } from "@/lib/site";
 
 
-export const revalidate = 300;
+export const revalidate = 3600;
 type SitemapEntry = MetadataRoute.Sitemap[number];
 
 type StaticPage = {

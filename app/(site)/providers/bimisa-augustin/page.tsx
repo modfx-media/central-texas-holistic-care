@@ -12,6 +12,8 @@ import {
   BIMISA_TITLE,
 } from "@/lib/seo-meta";
 
+export const revalidate = 3600;
+
 const SITE_URL = "https://centraltexasholisticcarepllc.com";
 const CANONICAL = `${SITE_URL}/providers/bimisa-augustin/`;
 const PAGE_TITLE = BIMISA_TITLE;

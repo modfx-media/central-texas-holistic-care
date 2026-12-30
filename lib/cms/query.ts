@@ -1,5 +1,4 @@
-import { draftMode } from "next/headers";
-
+import { cachedCmsRead } from "./cache";
 import { getCMS, isCMSConfigured } from "./payload";
 import { withCMS } from "./safe";
 import type {
@@ -12,49 +11,65 @@ import type {
 } from "./types";
 import { normalizeCmsPath } from "./url";
 
-async function draftEnabled(): Promise<boolean> {
-  try {
-    const draft = await draftMode();
-    return draft.isEnabled;
-  } catch {
-    return false;
-  }
-}
+const cachedRoutedContent = cachedCmsRead(
+  "routed-content",
+  async (normalized: string): Promise<RoutedContent | null> => {
+    const payload = await getCMS();
+    const common = {
+      draft: false,
+      overrideAccess: false,
+      limit: 1,
+      depth: 2,
+      where: {
+        path: { equals: normalized },
+        _status: { equals: "published" },
+      },
+    } as const;
+
+    const pages = await payload.find({ collection: "pages", ...common });
+    const page = pages.docs[0] as CmsRoutedDoc | undefined;
+    if (page) return { collection: "pages", doc: page };
+
+    const posts = await payload.find({ collection: "posts", ...common });
+    const post = posts.docs[0] as CmsRoutedDoc | undefined;
+    if (post) return { collection: "posts", doc: post };
+
+    return null;
+  },
+  ["cms:pages", "cms:posts"],
+);
 
 export async function queryRoutedContentByPath(
+  path: string,
+): Promise<RoutedContent | null> {
+  if (!isCMSConfigured()) return null;
+  const normalized = normalizeCmsPath(path);
+  return withCMS(() => cachedRoutedContent(normalized), null);
+}
+
+/** Latest draft or published doc. Used only by the dynamic draft preview route. */
+export async function queryDraftRoutedContentByPath(
   path: string,
 ): Promise<RoutedContent | null> {
   if (!isCMSConfigured()) return null;
   return withCMS(async () => {
     const payload = await getCMS();
     const normalized = normalizeCmsPath(path);
-    const draft = await draftEnabled();
-
     const common = {
-      draft,
-      overrideAccess: draft,
+      draft: true,
+      overrideAccess: true,
       limit: 1,
       depth: 2,
       where: {
-        path: {
-          equals: normalized,
-        },
+        path: { equals: normalized },
       },
     } as const;
 
-    const pages = await payload.find({
-      collection: "pages",
-      ...common,
-    });
-
+    const pages = await payload.find({ collection: "pages", ...common });
     const page = pages.docs[0] as CmsRoutedDoc | undefined;
     if (page) return { collection: "pages", doc: page };
 
-    const posts = await payload.find({
-      collection: "posts",
-      ...common,
-    });
-
+    const posts = await payload.find({ collection: "posts", ...common });
     const post = posts.docs[0] as CmsRoutedDoc | undefined;
     if (post) return { collection: "posts", doc: post };
 
@@ -62,37 +77,62 @@ export async function queryRoutedContentByPath(
   }, null);
 }
 
-export async function queryHeader(): Promise<CmsHeader | null> {
-  if (!isCMSConfigured()) return null;
-  return withCMS(async () => {
+const cachedHeader = cachedCmsRead(
+  "header",
+  async (): Promise<CmsHeader> => {
     const payload = await getCMS();
     return (await payload.findGlobal({ slug: "header", depth: 1 })) as CmsHeader;
-  }, null);
+  },
+  ["cms:header"],
+);
+
+export async function queryHeader(): Promise<CmsHeader | null> {
+  if (!isCMSConfigured()) return null;
+  return withCMS(() => cachedHeader(), null);
 }
+
+const cachedFooter = cachedCmsRead(
+  "footer",
+  async (): Promise<CmsFooter> => {
+    const payload = await getCMS();
+    return (await payload.findGlobal({ slug: "footer", depth: 1 })) as CmsFooter;
+  },
+  ["cms:footer"],
+);
 
 export async function queryFooter(): Promise<CmsFooter | null> {
   if (!isCMSConfigured()) return null;
-  return withCMS(async () => {
-    const payload = await getCMS();
-    return (await payload.findGlobal({ slug: "footer", depth: 1 })) as CmsFooter;
-  }, null);
+  return withCMS(() => cachedFooter(), null);
 }
 
-export async function querySiteSettings(): Promise<CmsSiteSettings | null> {
-  if (!isCMSConfigured()) return null;
-  return withCMS(async () => {
+const cachedSiteSettings = cachedCmsRead(
+  "site-settings",
+  async (): Promise<CmsSiteSettings> => {
     const payload = await getCMS();
     return (await payload.findGlobal({
       slug: "site-settings",
       depth: 0,
     })) as CmsSiteSettings;
-  }, null);
+  },
+  ["cms:site-settings"],
+);
+
+export async function querySiteSettings(): Promise<CmsSiteSettings | null> {
+  if (!isCMSConfigured()) return null;
+  return withCMS(() => cachedSiteSettings(), null);
 }
 
-export async function queryPublishedSeoDocs(): Promise<CmsSeoDoc[]> {
-  if (!isCMSConfigured()) return [];
-  return withCMS(async () => {
+const cachedPublishedSeoDocs = cachedCmsRead(
+  "seo-docs",
+  async (): Promise<CmsSeoDoc[]> => {
     const payload = await getCMS();
+    const seoSelect = {
+      path: true,
+      noIndex: true,
+      excludeFromSitemap: true,
+      updatedAt: true,
+      sourceUpdatedAt: true,
+    } as const;
     const [pages, posts] = await Promise.all([
       payload.find({
         collection: "pages",
@@ -101,13 +141,8 @@ export async function queryPublishedSeoDocs(): Promise<CmsSeoDoc[]> {
         limit: 10000,
         depth: 0,
         pagination: false,
-        select: {
-          path: true,
-          noIndex: true,
-          excludeFromSitemap: true,
-          updatedAt: true,
-          sourceUpdatedAt: true,
-        },
+        where: { _status: { equals: "published" } },
+        select: seoSelect,
       }),
       payload.find({
         collection: "posts",
@@ -116,13 +151,8 @@ export async function queryPublishedSeoDocs(): Promise<CmsSeoDoc[]> {
         limit: 10000,
         depth: 0,
         pagination: false,
-        select: {
-          path: true,
-          noIndex: true,
-          excludeFromSitemap: true,
-          updatedAt: true,
-          sourceUpdatedAt: true,
-        },
+        where: { _status: { equals: "published" } },
+        select: seoSelect,
       }),
     ]);
 
@@ -140,5 +170,11 @@ export async function queryPublishedSeoDocs(): Promise<CmsSeoDoc[]> {
       });
     }
     return docs;
-  }, []);
+  },
+  ["cms:pages", "cms:posts"],
+);
+
+export async function queryPublishedSeoDocs(): Promise<CmsSeoDoc[]> {
+  if (!isCMSConfigured()) return [];
+  return withCMS(() => cachedPublishedSeoDocs(), []);
 }
