@@ -4,6 +4,7 @@ import { cmsMetadata } from "@/lib/cms/metadata";
 import Link from "next/link";
 
 import LegalPageBody, { type LegalSection } from "@/components/legal/LegalPageBody";
+import MicrosoftClarityDisclosure from "@/components/legal/MicrosoftClarityDisclosure";
 import PageHero from "@/components/layout/PageHero";
 
 const SITE_URL = "https://centraltexasholisticcarepllc.com";
@@ -193,6 +194,7 @@ const SECTIONS: LegalSection[] = [
           configured to anonymize IP addresses) to understand site traffic in aggregate.
           These tools do not access your medical records.
         </p>
+        <MicrosoftClarityDisclosure />
       </>
     ),
   },

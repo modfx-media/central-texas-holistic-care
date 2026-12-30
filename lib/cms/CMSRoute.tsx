@@ -1,6 +1,8 @@
 import { draftMode } from "next/headers";
 import type { ReactNode } from "react";
 
+import { MicrosoftClarityDisclosureSection } from "@/components/legal/MicrosoftClarityDisclosure";
+
 import { keepsDesignedLayout } from "./designed-layout";
 import { LivePreviewListener } from "./LivePreviewListener";
 import { queryRoutedContentByPath } from "./query";
@@ -32,10 +34,15 @@ export async function CMSRoute({
     );
   }
 
+  const cmsPath = normalizeCmsPath(path);
+
   return (
     <>
       {draft.isEnabled ? <LivePreviewListener /> : null}
       <RenderRoutedContent doc={routed.doc} collection={routed.collection} />
+      {cmsPath === "/privacy-policy" ? (
+        <MicrosoftClarityDisclosureSection />
+      ) : null}
     </>
   );
 }
