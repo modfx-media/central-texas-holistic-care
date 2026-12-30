@@ -7,7 +7,9 @@ import {
   getLiveCityServicePairs,
   getLiveCityServiceTreatmentTriples,
 } from "@/lib/locations";
-import { getPublishedUiPosts } from "@/lib/ranked/ui";
+import { getAllPosts } from "@/lib/blog-data";
+import { isProductionBuild } from "@/lib/keep-last-good";
+import { getPublishedUiPostsStrict } from "@/lib/ranked/ui";
 import { SITE_URL } from "@/lib/site";
 
 
@@ -109,7 +111,7 @@ export async function generateSitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.5,
     }));
 
-  const publishedPosts = await getPublishedUiPosts().catch(() => []);
+  const publishedPosts = await getPublishedUiPostsStrict();
   const blogEntries: SitemapEntry[] = publishedPosts.map((post) => ({
     url: `${SITE_URL}/blog/${post.slug}/`,
     lastModified: new Date(post.updatedAt ?? post.publishedAt),
@@ -126,6 +128,57 @@ export async function generateSitemap(): Promise<MetadataRoute.Sitemap> {
   ].filter((entry) => !skip.has(sitemapPathFromUrl(entry.url)));
 }
 
+function designedSitemap(): MetadataRoute.Sitemap {
+  const staticEntries: SitemapEntry[] = STATIC_PAGES.map(
+    ({ path, lastModified, changeFrequency, priority }) => ({
+      url: `${SITE_URL}${path}`,
+      lastModified: new Date(lastModified),
+      changeFrequency,
+      priority,
+    }),
+  );
+  const cityHubEntries: SitemapEntry[] = getLiveCities().map((city) => ({
+    url: `${SITE_URL}/areas-we-serve/${city.slug}/`,
+    lastModified: new Date(PROGRAMMATIC_LAST_MODIFIED),
+    changeFrequency: "monthly" as const,
+    priority: 0.7,
+  }));
+  const cityServiceEntries: SitemapEntry[] = getLiveCityServicePairs().map(
+    ({ city, service }) => ({
+      url: `${SITE_URL}/areas-we-serve/${city.slug}/${service.slug}/`,
+      lastModified: new Date(PROGRAMMATIC_LAST_MODIFIED),
+      changeFrequency: "monthly" as const,
+      priority: 0.6,
+    }),
+  );
+  const cityServiceTreatmentEntries: SitemapEntry[] =
+    getLiveCityServiceTreatmentTriples().map(({ city, service, treatment }) => ({
+      url: `${SITE_URL}/areas-we-serve/${city.slug}/${service.slug}/${treatment.slug}/`,
+      lastModified: new Date(PROGRAMMATIC_LAST_MODIFIED),
+      changeFrequency: "monthly" as const,
+      priority: 0.5,
+    }));
+  const blogEntries: SitemapEntry[] = getAllPosts().map((post) => ({
+    url: `${SITE_URL}/blog/${post.slug}/`,
+    lastModified: new Date(post.updatedAt ?? post.publishedAt),
+    changeFrequency: "monthly" as const,
+    priority: 0.6,
+  }));
+  return [
+    ...staticEntries,
+    ...cityHubEntries,
+    ...cityServiceEntries,
+    ...cityServiceTreatmentEntries,
+    ...blogEntries,
+  ];
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  return generateSitemap();
+  try {
+    return await generateSitemap();
+  } catch (error) {
+    console.error("[sitemap] strict read failed", error);
+    if (isProductionBuild()) return designedSitemap();
+    throw error;
+  }
 }

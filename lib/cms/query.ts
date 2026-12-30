@@ -174,7 +174,8 @@ const cachedPublishedSeoDocs = cachedCmsRead(
   ["cms:pages", "cms:posts"],
 );
 
+/** Strict sitemap read. Throws when the CMS query fails so a bad sitemap is not cached. */
 export async function queryPublishedSeoDocs(): Promise<CmsSeoDoc[]> {
   if (!isCMSConfigured()) return [];
-  return withCMS(() => cachedPublishedSeoDocs(), []);
+  return cachedPublishedSeoDocs();
 }

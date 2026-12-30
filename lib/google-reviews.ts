@@ -1,4 +1,7 @@
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
+
+import { fallbackWithoutCaching } from "@/lib/keep-last-good";
 import {
   fiveStarReviews,
   googleReviewsMeta,
@@ -8,6 +11,7 @@ import {
 } from "./reviews";
 
 const REVIEWS_REVALIDATE_SECONDS = 60 * 60 * 24 * 3;
+const PLACES_TIMEOUT_MS = 5000;
 const PLACES_FIELD_MASK = "id,rating,userRatingCount,googleMapsUri,reviews";
 
 export type GoogleReviewsPayload = {
@@ -120,109 +124,124 @@ function mapLegacyReview(review: LegacyPlaceReview): GoogleReview | null {
 /**
  * Place Details (legacy) newest-first set. Combined with "most relevant"
  * this surfaces additional 5-star quotes Google omits from a single sort.
+ * Throws on failure so a partial review set is not cached.
  */
 async function fetchNewestFiveStarReviews(
   apiKey: string,
   placeId: string,
 ): Promise<GoogleReview[]> {
-  try {
-    const params = new URLSearchParams({
-      place_id: placeId,
-      fields: "reviews",
-      reviews_sort: "newest",
-      key: apiKey,
-    });
-    const response = await fetch(
-      `https://maps.googleapis.com/maps/api/place/details/json?${params.toString()}`,
-      {
-        next: {
-          revalidate: REVIEWS_REVALIDATE_SECONDS,
-          tags: ["google-reviews"],
-        },
+  const params = new URLSearchParams({
+    place_id: placeId,
+    fields: "reviews",
+    reviews_sort: "newest",
+    key: apiKey,
+  });
+  const response = await fetch(
+    `https://maps.googleapis.com/maps/api/place/details/json?${params.toString()}`,
+    {
+      signal: AbortSignal.timeout(PLACES_TIMEOUT_MS),
+      next: {
+        revalidate: REVIEWS_REVALIDATE_SECONDS,
+        tags: ["google-reviews"],
       },
+    },
+  );
+  const data = (await response.json()) as LegacyPlaceDetailsResponse;
+
+  if (!response.ok || data.status !== "OK") {
+    throw new Error(
+      data.error_message ?? data.status ?? response.statusText ?? "Google Places newest reviews failed",
     );
-    const data = (await response.json()) as LegacyPlaceDetailsResponse;
-
-    if (!response.ok || data.status !== "OK") {
-      console.error(
-        "Google Places newest reviews request failed:",
-        data.error_message ?? data.status ?? response.statusText,
-      );
-      return [];
-    }
-
-    return (data.result?.reviews ?? [])
-      .map(mapLegacyReview)
-      .filter((review): review is GoogleReview => review !== null);
-  } catch (error) {
-    console.error("Google Places newest reviews fetch error:", error);
-    return [];
   }
+
+  return (data.result?.reviews ?? [])
+    .map(mapLegacyReview)
+    .filter((review): review is GoogleReview => review !== null);
 }
 
 /**
- * Places API (New) most-relevant reviews plus newest-sort 5-star quotes.
- * Each request still returns at most 5 reviews. Filter to exact 5 stars.
+ * Live Places payload only. Throws on any failure so the static review count
+ * is never written into the data cache.
+ */
+async function fetchLiveGoogleReviews(): Promise<GoogleReviewsPayload> {
+  const apiKey = placesApiKey();
+  const placeId =
+    process.env.GOOGLE_PLACE_ID?.trim() || googleReviewsMeta.placeId;
+
+  if (!apiKey || !placeId || placeId.startsWith("REPLACE_")) {
+    throw new Error("Google Places credentials are not configured");
+  }
+
+  const response = await fetch(
+    `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`,
+    {
+      headers: {
+        "X-Goog-Api-Key": apiKey,
+        "X-Goog-FieldMask": PLACES_FIELD_MASK,
+      },
+      signal: AbortSignal.timeout(PLACES_TIMEOUT_MS),
+      next: {
+        revalidate: REVIEWS_REVALIDATE_SECONDS,
+        tags: ["google-reviews"],
+      },
+    },
+  );
+
+  const data = (await response.json()) as PlacesDetailsResponse;
+
+  if (!response.ok || data.error) {
+    throw new Error(
+      data.error?.message ?? response.statusText ?? "Google Places request failed",
+    );
+  }
+
+  if (typeof data.userRatingCount !== "number") {
+    throw new Error("Google Places response did not include a review count");
+  }
+
+  const relevantReviews = (data.reviews ?? [])
+    .map(mapPlaceReview)
+    .filter((review): review is GoogleReview => review !== null);
+
+  const newestReviews = await fetchNewestFiveStarReviews(apiKey, placeId);
+  const liveReviews = mergeFiveStarReviews(
+    relevantReviews,
+    newestReviews,
+    fiveStarReviews,
+  );
+
+  return {
+    reviews: liveReviews.length > 0 ? liveReviews : fiveStarReviews,
+    meta: {
+      rating: data.rating ?? googleReviewsMeta.rating,
+      reviewCount: data.userRatingCount,
+      fiveStarCount: liveReviews.length > 0 ? liveReviews.length : fiveStarReviews.length,
+      placeId,
+      reviewsUrl: data.googleMapsUri ?? googleReviewsMeta.reviewsUrl,
+    },
+  };
+}
+
+const cachedLiveGoogleReviews = unstable_cache(
+  fetchLiveGoogleReviews,
+  ["google-reviews-live"],
+  {
+    revalidate: REVIEWS_REVALIDATE_SECONDS,
+    tags: ["google-reviews"],
+  },
+);
+
+/**
+ * Public Google reviews. A failed Places read is not cached: the page falls
+ * back for this request only, after connection(), so the last good count stays.
  */
 export const getDisplayedGoogleReviews = cache(
   async (): Promise<GoogleReviewsPayload> => {
-    const apiKey = placesApiKey();
-    const placeId =
-      process.env.GOOGLE_PLACE_ID?.trim() || googleReviewsMeta.placeId;
-
-    if (!apiKey || placeId.startsWith("REPLACE_")) return fallbackPayload();
-
     try {
-      const response = await fetch(
-        `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`,
-        {
-          headers: {
-            "X-Goog-Api-Key": apiKey,
-            "X-Goog-FieldMask": PLACES_FIELD_MASK,
-          },
-          next: {
-            revalidate: REVIEWS_REVALIDATE_SECONDS,
-            tags: ["google-reviews"],
-          },
-        },
-      );
-
-      const data = (await response.json()) as PlacesDetailsResponse;
-
-      if (!response.ok || data.error) {
-        console.error(
-          "Google Places reviews request failed:",
-          data.error?.message ?? response.statusText,
-        );
-        return fallbackPayload();
-      }
-
-      const relevantReviews = (data.reviews ?? [])
-        .map(mapPlaceReview)
-        .filter((review): review is GoogleReview => review !== null);
-
-      const newestReviews = await fetchNewestFiveStarReviews(apiKey, placeId);
-      const liveReviews = mergeFiveStarReviews(
-        relevantReviews,
-        newestReviews,
-        fiveStarReviews,
-      );
-
-      if (liveReviews.length === 0) return fallbackPayload();
-
-      return {
-        reviews: liveReviews,
-        meta: {
-          rating: data.rating ?? googleReviewsMeta.rating,
-          reviewCount: data.userRatingCount ?? googleReviewsMeta.reviewCount,
-          fiveStarCount: liveReviews.length,
-          placeId,
-          reviewsUrl: data.googleMapsUri ?? googleReviewsMeta.reviewsUrl,
-        },
-      };
+      return await cachedLiveGoogleReviews();
     } catch (error) {
       console.error("Google Places reviews fetch error:", error);
-      return fallbackPayload();
+      return fallbackWithoutCaching(fallbackPayload());
     }
   },
 );

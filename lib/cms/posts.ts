@@ -185,13 +185,23 @@ const cachedPublishedCmsBlogPosts = cachedCmsRead(
   ["cms:posts"],
 );
 
+function publishedCmsPosts(posts: BlogPost[]): BlogPost[] {
+  return posts
+    .filter((post) => isPublishDateReached(post.publishedAt))
+    .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+}
+
+/** Published CMS posts. Throws when the CMS read fails. */
+export async function queryPublishedCmsBlogPostsStrict(): Promise<BlogPost[]> {
+  if (!isCMSConfigured()) return [];
+  return publishedCmsPosts(await cachedPublishedCmsBlogPosts());
+}
+
 /** Published CMS posts for the designed blog index. Empty when the DB is down. */
 export async function queryPublishedCmsBlogPosts(): Promise<BlogPost[]> {
   if (!isCMSConfigured()) return [];
   const posts = await withCMS(() => cachedPublishedCmsBlogPosts(), []);
-  return posts
-    .filter((post) => isPublishDateReached(post.publishedAt))
-    .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+  return publishedCmsPosts(posts);
 }
 
 async function findCmsBlogPost(
@@ -226,12 +236,24 @@ const cachedPublishedCmsBlogPostBySlug = cachedCmsRead(
   ["cms:posts"],
 );
 
-/** One published CMS post for a blog URL slug. */
+/**
+ * One published CMS post for a blog URL slug.
+ * Throws when the CMS read fails so a database blip cannot cache a 404.
+ * A successful lookup with no matching post returns null.
+ */
 export async function queryCmsBlogPostBySlug(slug: string): Promise<BlogPost | null> {
   if (!isCMSConfigured() || !slug) return null;
-  const post = await withCMS(() => cachedPublishedCmsBlogPostBySlug(slug), null);
-  if (!post || !isPublishDateReached(post.publishedAt)) return null;
-  return post;
+  try {
+    const post = await cachedPublishedCmsBlogPostBySlug(slug);
+    if (!post || !isPublishDateReached(post.publishedAt)) return null;
+    return post;
+  } catch (error) {
+    if (process.env.NEXT_PHASE === "phase-production-build") {
+      console.error("[cms]", error);
+      return null;
+    }
+    throw error;
+  }
 }
 
 /**

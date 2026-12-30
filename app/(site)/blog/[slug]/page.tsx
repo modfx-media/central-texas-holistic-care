@@ -17,7 +17,7 @@ export const dynamicParams = true;
 type Params = { slug: string };
 
 export async function generateStaticParams(): Promise<Params[]> {
-  const posts = await getPublishedUiPosts().catch(() => []);
+  const posts = await getPublishedUiPosts();
   return [...new Set(posts.map((post) => post.slug))].map((slug) => ({ slug }));
 }
 

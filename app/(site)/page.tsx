@@ -76,9 +76,7 @@ const webPageSchema = {
 
 export default async function Home() {
   const [latestBlogPosts, googleReviews] = await Promise.all([
-    getPublishedUiPosts()
-      .catch(() => [])
-      .then((posts) => posts.slice(0, 3)),
+    getPublishedUiPosts().then((posts) => posts.slice(0, 3)),
     getDisplayedGoogleReviews(),
   ]);
 

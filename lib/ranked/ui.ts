@@ -13,10 +13,12 @@ import {
   normalizeBlogTitle,
   type BlogPostOrigin,
 } from "@/lib/blog-publish";
+import { fallbackWithoutCaching, isProductionBuild } from "@/lib/keep-last-good";
 import {
   queryCmsBlogPostBySlug,
   queryCmsDraftBlogPostBySlug,
   queryPublishedCmsBlogPosts,
+  queryPublishedCmsBlogPostsStrict,
 } from "@/lib/cms/posts";
 
 import { getPublishedBlogPosts } from "./posts";
@@ -107,7 +109,7 @@ function byNewest(a: BlogPost, b: BlogPost): number {
 }
 
 /** Local, Ranked, and CMS posts that are allowed on the public site today. */
-async function collectLiveBlogPosts(): Promise<{
+async function collectLiveBlogPosts(strict: boolean): Promise<{
   posts: BlogPost[];
   originOf: (post: BlogPost) => BlogPostOrigin;
 }> {
@@ -134,7 +136,9 @@ async function collectLiveBlogPosts(): Promise<{
     return track(rankedDataToBlogPost(data), "ranked");
   });
 
-  const cmsPosts = (await queryPublishedCmsBlogPosts()).map((post) => track(post, "cms"));
+  const cmsPosts = (
+    strict ? await queryPublishedCmsBlogPostsStrict() : await queryPublishedCmsBlogPosts()
+  ).map((post) => track(post, "cms"));
   const posts = [...designed, ...cmsPosts].filter((post) => isPublishDateReached(post.publishedAt));
 
   return {
@@ -143,18 +147,40 @@ async function collectLiveBlogPosts(): Promise<{
   };
 }
 
-export async function getPublishedUiPosts(): Promise<BlogPost[]> {
-  const { posts, originOf } = await collectLiveBlogPosts();
+function localFallbackPosts(): BlogPost[] {
+  return BLOG_POSTS.filter((post) => isPublishDateReached(post.publishedAt)).sort(byNewest);
+}
+
+/** Throws when Ranked, Google Docs, or the CMS post list cannot be read. */
+export async function getPublishedUiPostsStrict(): Promise<BlogPost[]> {
+  const { posts, originOf } = await collectLiveBlogPosts(true);
   return dedupeBlogPosts(posts, originOf).sort(byNewest);
 }
 
-async function livePostBySlug(slug: string): Promise<BlogPost | undefined> {
-  const { posts, originOf } = await collectLiveBlogPosts();
-  const direct = posts.find((post) => post.slug === slug);
-  if (direct) {
-    return dedupeBlogPosts(posts, originOf).find((post) => post.slug === slug) ?? direct;
+export async function getPublishedUiPosts(): Promise<BlogPost[]> {
+  try {
+    return await getPublishedUiPostsStrict();
+  } catch (error) {
+    console.error("[blog] published post list failed", error);
+    const fallback = localFallbackPosts();
+    if (isProductionBuild()) return fallback;
+    return fallbackWithoutCaching(fallback);
   }
-  return undefined;
+}
+
+async function livePostBySlug(slug: string): Promise<BlogPost | undefined> {
+  try {
+    const { posts, originOf } = await collectLiveBlogPosts(true);
+    const direct = posts.find((post) => post.slug === slug);
+    if (direct) {
+      return dedupeBlogPosts(posts, originOf).find((post) => post.slug === slug) ?? direct;
+    }
+    return undefined;
+  } catch (error) {
+    if (!isProductionBuild()) throw error;
+    console.error("[blog] published post lookup failed during build", error);
+    return localFallbackPosts().find((post) => post.slug === slug);
+  }
 }
 
 export async function getPublishedUiPost(slug: string): Promise<BlogPost | undefined> {
