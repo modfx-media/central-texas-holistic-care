@@ -40,15 +40,14 @@ export async function fetchGoogleDocHtml(
   });
 
   if (!res.ok) {
-    console.error(`[ranked] Google Doc export ${res.status} for ${id}`);
-    return null;
+    throw new Error(`Google Doc export ${res.status} for ${id}`);
   }
 
   const html = await res.text();
   const body = extractDocBody(html);
   if (!body) {
-    console.error(
-      `[ranked] Google Doc ${id} is not publicly readable (share: anyone with the link)`,
+    throw new Error(
+      `Google Doc ${id} is not publicly readable (share: anyone with the link)`,
     );
   }
   return body;

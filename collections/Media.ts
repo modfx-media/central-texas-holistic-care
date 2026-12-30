@@ -1,5 +1,6 @@
 import type { CollectionConfig } from "payload";
 
+import { cmsCollectionHooks } from "../lib/cms/content-hooks";
 import { authenticated } from "./access";
 
 export const Media: CollectionConfig = {
@@ -13,6 +14,7 @@ export const Media: CollectionConfig = {
   admin: {
     useAsTitle: "alt",
   },
+  hooks: cmsCollectionHooks("media"),
   fields: [
     {
       name: "alt",

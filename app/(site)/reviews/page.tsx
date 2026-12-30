@@ -9,6 +9,8 @@ import { getDisplayedGoogleReviews } from "@/lib/google-reviews";
 import { isFiveStarReview } from "@/lib/reviews";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
+export const revalidate = 3600;
+
 const CANONICAL = `${SITE_URL}/reviews/`;
 const PAGE_TITLE = "Google Reviews | Central Texas Holistic Care";
 const PAGE_DESCRIPTION =

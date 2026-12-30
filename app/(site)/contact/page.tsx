@@ -6,6 +6,8 @@ import { Clock, MapPin, Phone } from "lucide-react";
 
 import PageHero from "@/components/layout/PageHero";
 
+export const revalidate = 3600;
+
 const SITE_URL = "https://centraltexasholisticcarepllc.com";
 const CANONICAL = `${SITE_URL}/contact/`;
 

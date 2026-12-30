@@ -33,6 +33,8 @@ import {
 } from "@/lib/programmatic-content";
 import { metadataTitle } from "@/lib/seo-meta";
 
+export const revalidate = 3600;
+
 const SITE_URL = "https://centraltexasholisticcarepllc.com";
 const BOOKING_URL =
   "https://www.tebra.com/care/practice/central-texas-holistic-care-163683";

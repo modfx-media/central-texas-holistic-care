@@ -1,9 +1,8 @@
-import { draftMode } from "next/headers";
-
 import type { BlogAuthor, BlogBlock, BlogPost } from "@/lib/blog-data";
 import { calendarDate, isPlaceholderCover, isPublishDateReached, sameAsset } from "@/lib/blog-publish";
 import { DEFAULT_COVER } from "@/lib/ranked/config";
 
+import { cachedCmsRead } from "./cache";
 import { lexicalToBlocks } from "./lexical-to-blocks";
 import { publicMediaUrl } from "./media-url";
 import { getCMS, isCMSConfigured } from "./payload";
@@ -24,15 +23,6 @@ const DR_GARTH: BlogAuthor = {
   role: "Doctor of Medical Science · Certified Physician Assistant",
   image: "/images/providers/dr-larissa-garth.jpg",
 };
-
-async function draftEnabled(): Promise<boolean> {
-  try {
-    const draft = await draftMode();
-    return draft.isEnabled;
-  } catch {
-    return false;
-  }
-}
 
 function inferCategory(title: string): { category: string; href: string } {
   const t = title.toLowerCase();
@@ -157,10 +147,14 @@ function matchesBlogSlug(doc: CmsRoutedDoc, slug: string): boolean {
   return publicBlogSlug(doc) === slug;
 }
 
-/** Published CMS posts for the designed blog index. Empty when the DB is down. */
-export async function queryPublishedCmsBlogPosts(): Promise<BlogPost[]> {
-  if (!isCMSConfigured()) return [];
-  return withCMS(async () => {
+/**
+ * Publish-date checks stay outside the cache so a post whose date passes
+ * during the cache window appears without waiting for the next revalidation
+ * to re-read the rows.
+ */
+const cachedPublishedCmsBlogPosts = cachedCmsRead(
+  "blog-posts-published",
+  async (): Promise<BlogPost[]> => {
     const payload = await getCMS();
     const result = await payload.find({
       collection: "posts",
@@ -182,45 +176,91 @@ export async function queryPublishedCmsBlogPosts(): Promise<BlogPost[]> {
     for (const doc of result.docs as CmsRoutedDoc[]) {
       if (doc._status && doc._status !== "published") continue;
       const post = cmsPostToBlogPost(doc);
-      if (!post || seen.has(post.slug) || !isPublishDateReached(post.publishedAt)) continue;
+      if (!post || seen.has(post.slug)) continue;
       seen.add(post.slug);
       posts.push(post);
     }
-    return posts.sort(
-      (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime(),
-    );
-  }, []);
+    return posts;
+  },
+  ["cms:posts"],
+);
+
+function publishedCmsPosts(posts: BlogPost[]): BlogPost[] {
+  return posts
+    .filter((post) => isPublishDateReached(post.publishedAt))
+    .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
 }
 
+/** Published CMS posts. Throws when the CMS read fails. */
+export async function queryPublishedCmsBlogPostsStrict(): Promise<BlogPost[]> {
+  if (!isCMSConfigured()) return [];
+  return publishedCmsPosts(await cachedPublishedCmsBlogPosts());
+}
+
+/** Published CMS posts for the designed blog index. Empty when the DB is down. */
+export async function queryPublishedCmsBlogPosts(): Promise<BlogPost[]> {
+  if (!isCMSConfigured()) return [];
+  const posts = await withCMS(() => cachedPublishedCmsBlogPosts(), []);
+  return publishedCmsPosts(posts);
+}
+
+async function findCmsBlogPost(
+  slug: string,
+  draft: boolean,
+): Promise<BlogPost | null> {
+  const payload = await getCMS();
+  const path = normalizeCmsPath(`/blog/${slug}`);
+  const result = await payload.find({
+    collection: "posts",
+    draft,
+    overrideAccess: draft,
+    depth: 2,
+    limit: 5,
+    where: {
+      or: [{ slug: { equals: slug } }, { path: { equals: path } }],
+    },
+  });
+
+  for (const doc of result.docs as CmsRoutedDoc[]) {
+    if (!draft && doc._status && doc._status !== "published") continue;
+    if (!matchesBlogSlug(doc, slug)) continue;
+    const post = cmsPostToBlogPost(doc);
+    if (post) return post;
+  }
+  return null;
+}
+
+const cachedPublishedCmsBlogPostBySlug = cachedCmsRead(
+  "blog-post-by-slug",
+  (slug: string) => findCmsBlogPost(slug, false),
+  ["cms:posts"],
+);
+
 /**
- * One CMS post for a blog URL slug, including drafts during preview.
- * Public requests only receive published documents.
+ * One published CMS post for a blog URL slug.
+ * Throws when the CMS read fails so a database blip cannot cache a 404.
+ * A successful lookup with no matching post returns null.
  */
 export async function queryCmsBlogPostBySlug(slug: string): Promise<BlogPost | null> {
   if (!isCMSConfigured() || !slug) return null;
-  return withCMS(async () => {
-    const payload = await getCMS();
-    const draft = await draftEnabled();
-    const path = normalizeCmsPath(`/blog/${slug}`);
-    const result = await payload.find({
-      collection: "posts",
-      draft,
-      overrideAccess: draft,
-      depth: 2,
-      limit: 5,
-      where: {
-        or: [{ slug: { equals: slug } }, { path: { equals: path } }],
-      },
-    });
-
-    for (const doc of result.docs as CmsRoutedDoc[]) {
-      if (!draft && doc._status && doc._status !== "published") continue;
-      if (!matchesBlogSlug(doc, slug)) continue;
-      const post = cmsPostToBlogPost(doc);
-      if (!post) continue;
-      if (!draft && !isPublishDateReached(post.publishedAt)) continue;
-      return post;
+  try {
+    const post = await cachedPublishedCmsBlogPostBySlug(slug);
+    if (!post || !isPublishDateReached(post.publishedAt)) return null;
+    return post;
+  } catch (error) {
+    if (process.env.NEXT_PHASE === "phase-production-build") {
+      console.error("[cms]", error);
+      return null;
     }
-    return null;
-  }, null);
+    throw error;
+  }
+}
+
+/**
+ * Draft CMS post for a blog slug. Used only by the draft preview route, which is
+ * dynamic and never cached.
+ */
+export async function queryCmsDraftBlogPostBySlug(slug: string): Promise<BlogPost | null> {
+  if (!isCMSConfigured() || !slug) return null;
+  return withCMS(() => findCmsBlogPost(slug, true), null);
 }

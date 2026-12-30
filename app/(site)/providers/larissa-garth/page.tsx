@@ -12,6 +12,8 @@ import {
   LARISSA_TITLE,
 } from "@/lib/seo-meta";
 
+export const revalidate = 3600;
+
 const SITE_URL = "https://centraltexasholisticcarepllc.com";
 const CANONICAL = `${SITE_URL}/providers/larissa-garth/`;
 const PAGE_TITLE = LARISSA_TITLE;

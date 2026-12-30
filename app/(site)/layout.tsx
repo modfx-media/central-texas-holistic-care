@@ -14,6 +14,8 @@ import { SITE_NAME, SITE_URL } from "@/lib/site";
 
 import "./globals.css";
 
+export const revalidate = 3600;
+
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],

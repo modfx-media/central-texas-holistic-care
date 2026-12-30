@@ -5,6 +5,8 @@ import { cmsMetadata } from "@/lib/cms/metadata";
 import LegalPageBody, { type LegalSection } from "@/components/legal/LegalPageBody";
 import PageHero from "@/components/layout/PageHero";
 
+export const revalidate = 3600;
+
 const SITE_URL = "https://centraltexasholisticcarepllc.com";
 const CANONICAL = `${SITE_URL}/accessibility/`;
 const LAST_UPDATED = "2026-06-30";

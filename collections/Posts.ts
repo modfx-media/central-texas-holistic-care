@@ -3,6 +3,7 @@ import type { CollectionConfig } from "payload";
 import { emptyToNull } from "../fields/emptyToNull";
 import { previewFromPath } from "../fields/preview";
 import { seoFields } from "../fields/seo";
+import { cmsCollectionHooks, postPathFor } from "../lib/cms/content-hooks";
 import { authenticated, authenticatedOrPublished } from "./access";
 
 export const Posts: CollectionConfig = {
@@ -29,6 +30,7 @@ export const Posts: CollectionConfig = {
       ),
     useAsTitle: "title",
   },
+  hooks: cmsCollectionHooks("posts", postPathFor),
   defaultPopulate: {
     title: true,
     slug: true,
